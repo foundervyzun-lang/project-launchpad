@@ -36,6 +36,13 @@
       "when": 1795601314107,
       "tag": "0004_vyzun_store_safety_rate_caps",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795607332664,
+      "tag": "0005_notifications_live",
+      "breakpoints": true
     }
   ]
 }

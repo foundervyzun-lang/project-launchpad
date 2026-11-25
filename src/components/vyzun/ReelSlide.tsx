@@ -82,7 +82,7 @@ export const ReelSlide = memo(function ReelSlide({ reel, liked, likeCount, comme
     if (!v) return;
     if (v.paused) { void v.play().then(() => { setPaused(false); setFlash("play"); }).catch(() => undefined); }
     else { v.pause(); setPaused(true); setFlash("pause"); }
-    window.setTimeout(() => setFlash(null), 700);
+    window.setTimeout(() => setFlash(null), 400);
   }
 
   function onStageTap(e: PointerEvent<HTMLDivElement>) {
@@ -111,8 +111,8 @@ export const ReelSlide = memo(function ReelSlide({ reel, liked, likeCount, comme
       <div className="rv-scrim pointer-events-none absolute inset-x-0 bottom-0 h-3/5" />
 
       <div className="absolute inset-0" onPointerUp={onStageTap} onKeyDown={e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); togglePlay(); } }} role="button" aria-label={paused ? "Play Reel" : "Pause Reel"} tabIndex={0} />
-      {flash && <span aria-hidden className="rv-pause-flash pointer-events-none absolute inset-0 m-auto grid h-20 w-20 place-items-center rounded-full rv-play-ring">{flash === "pause" ? <Pause className="h-9 w-9" /> : <Play className="h-9 w-9" />}</span>}
-      {paused && !flash && <span aria-hidden className="pointer-events-none absolute inset-0 m-auto grid h-20 w-20 place-items-center rounded-full rv-play-ring"><Play className="h-9 w-9" /></span>}
+      {flash && <span key={flash + String(paused)} aria-hidden className={cn("rv-mini-play pointer-events-none absolute inset-0 m-auto", flash === "play" && "rv-mini-play-fade")}>{flash === "pause" ? <Pause /> : <Play />}</span>}
+      {paused && !flash && <span aria-hidden className="rv-mini-play pointer-events-none absolute inset-0 m-auto"><Play /></span>}
       {hearts.map(h => <Heart key={h.id} aria-hidden className="rv-heart-burst pointer-events-none absolute h-28 w-28 fill-current" style={{ left: h.x - 56, top: h.y - 56 }} />)}
       {fire && <span aria-hidden className="fire-burst pointer-events-none absolute inset-0 m-auto grid h-28 w-28 place-items-center text-6xl">🔥</span>}
 
@@ -122,30 +122,22 @@ export const ReelSlide = memo(function ReelSlide({ reel, liked, likeCount, comme
 
       <SafetyMenu userId={reel.creator_id} username={reel.creator?.username} reelId={reel.id} triggerClassName="rv-audio absolute right-3 top-[calc(max(10px,env(safe-area-inset-top))+102px)] z-10 h-9 w-9 rounded-full border-0" />
 
-      <aside className="absolute bottom-28 right-2.5 z-10 flex flex-col items-center gap-3.5" aria-label="Reel actions">
-        <div className="flex flex-col items-center gap-1">
-          <button className="rv-tile rv-tile-heart" aria-label="Like" aria-pressed={liked} onClick={() => onLike()}><Heart className={cn(liked && "fill-current")} /></button>
-          <span className="rv-count">{likeCount}</span>
+      <svg width="0" height="0" className="absolute" aria-hidden><defs><linearGradient id="vz-brand-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" style={{ stopColor: "var(--vz-brand-purple)" }} /><stop offset="100%" style={{ stopColor: "var(--vz-brand-pink)" }} /></linearGradient></defs></svg>
+      <aside className="absolute bottom-24 right-2 z-10 flex flex-col items-center gap-2" aria-label="Reel actions">
+        <div className="flex flex-col items-center gap-0.5">
+          <button className="rv-pill" aria-label="Like" aria-pressed={liked} onClick={() => onLike()}><Heart /></button>
+          <span className="rv-pill-count">{likeCount}</span>
         </div>
-        <div className="flex flex-col items-center gap-1">
-          <button className="rv-tile rv-tile-fire" aria-label="Vibe fire reaction" onClick={() => { setFire(true); window.setTimeout(() => setFire(false), 800); onFire(); }}><Flame className="fill-current" /></button>
-          <span className="rv-count" aria-label="Count unavailable">—</span>
+        <button className="rv-pill" aria-label="Vibe fire reaction" onClick={() => { setFire(true); window.setTimeout(() => setFire(false), 800); onFire(); }}><Flame /></button>
+        <div className="flex flex-col items-center gap-0.5">
+          <button className="rv-pill" aria-label="Comments" onClick={onComments}><MessageCircle /></button>
+          <span className="rv-pill-count">{commentCount}</span>
         </div>
-        <div className="flex flex-col items-center gap-1">
-          <button className="rv-tile rv-tile-comment" aria-label="Comments" onClick={onComments}><MessageCircle className="fill-current" /></button>
-          <span className="rv-count">{commentCount}</span>
-        </div>
-        <div className="flex flex-col items-center gap-1">
-          <button className="rv-tile rv-tile-share" aria-label="Share" onClick={onShare}><Send /></button>
-          <span className="rv-count !text-xs">Share</span>
-        </div>
-        <div className="flex flex-col items-center gap-1">
-          <button className="rv-tile rv-tile-clash" aria-label="Aura Battle" onClick={onBattle}><Swords /></button>
-          <span className="rv-count !text-xs">Battle</span>
-        </div>
+        <button className="rv-pill" aria-label="Share" onClick={onShare}><Send /></button>
+        <button className="rv-pill" aria-label="Aura Battle" onClick={onBattle}><Swords /></button>
       </aside>
 
-      <div className="absolute inset-x-0 bottom-24 z-10 space-y-2 pl-4 pr-20">
+      <div className="absolute inset-x-0 bottom-24 z-10 space-y-2 pl-4 pr-16">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="rv-avatar h-11 w-11 shrink-0"><span className="rv-avatar-inner">{reel.creator?.avatar_url ? <img src={reel.creator.avatar_url} alt="" className="h-full w-full object-cover" /> : <UserRound className="size-6" />}</span></span>
           <Link to="/profile" search={{ u: reel.creator?.username }} className="rv-text flex min-w-0 items-center gap-1 text-sm font-bold">

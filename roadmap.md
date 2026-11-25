@@ -109,3 +109,10 @@ Store approval, complete privacy compliance and production safety certification 
 - [ ] Spam caps (user confirmed): 30 chat msgs, 10 comments, 5 secrets, 5 reports per minute per person.
 - [ ] Delete Account + Privacy/Terms reachable in Profile Settings.
 - [ ] Missing foreign-key indexes; memoized reel slides.
+
+## Speed & brand UI pass (Nov 25)
+- [ ] Reels: compact frosted-glass action pills in purple-pink gradient; 60% smaller fading play indicator.
+- [ ] Reels share sheet: friends row (1-tap DM) + Instagram/TikTok/Snapchat/WhatsApp/Copy/Save.
+- [ ] VYZUN AI: gradient outgoing bubbles, instant typing dots, streamed replies on a fast model.
+- [ ] Header search: debounced live search of people, reels and tags.
+- [ ] Notifications: live sheet from the bell.

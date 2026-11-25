@@ -19,6 +19,7 @@ import { Route as AskUsernameRouteImport } from './routes/ask.$username'
 import { Route as InviteCodeRouteImport } from './routes/invite.$code'
 import { Route as SecretsIndexRouteImport } from './routes/secrets.index'
 import { Route as SecretsChatRouteImport } from './routes/secrets.chat'
+import { Route as ApiPublicVyzunAiRouteImport } from './routes/api/public/vyzun-ai'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -70,6 +71,11 @@ const SecretsChatRoute = SecretsChatRouteImport.update({
   path: '/secrets/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicVyzunAiRoute = ApiPublicVyzunAiRouteImport.update({
+  id: '/api/public/vyzun-ai',
+  path: '/api/public/vyzun-ai',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -82,6 +88,7 @@ export interface FileRoutesByFullPath {
   '/invite/$code': typeof InviteCodeRoute
   '/secrets/chat': typeof SecretsChatRoute
   '/secrets/': typeof SecretsIndexRoute
+  '/api/public/vyzun-ai': typeof ApiPublicVyzunAiRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -94,6 +101,7 @@ export interface FileRoutesByTo {
   '/invite/$code': typeof InviteCodeRoute
   '/secrets/chat': typeof SecretsChatRoute
   '/secrets': typeof SecretsIndexRoute
+  '/api/public/vyzun-ai': typeof ApiPublicVyzunAiRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -107,6 +115,7 @@ export interface FileRoutesById {
   '/invite/$code': typeof InviteCodeRoute
   '/secrets/chat': typeof SecretsChatRoute
   '/secrets/': typeof SecretsIndexRoute
+  '/api/public/vyzun-ai': typeof ApiPublicVyzunAiRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -121,6 +130,7 @@ export interface FileRouteTypes {
     | '/invite/$code'
     | '/secrets/chat'
     | '/secrets/'
+    | '/api/public/vyzun-ai'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -133,6 +143,7 @@ export interface FileRouteTypes {
     | '/invite/$code'
     | '/secrets/chat'
     | '/secrets'
+    | '/api/public/vyzun-ai'
   id:
     | '__root__'
     | '/'
@@ -145,6 +156,7 @@ export interface FileRouteTypes {
     | '/invite/$code'
     | '/secrets/chat'
     | '/secrets/'
+    | '/api/public/vyzun-ai'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -158,6 +170,7 @@ export interface RootRouteChildren {
   InviteCodeRoute: typeof InviteCodeRoute
   SecretsChatRoute: typeof SecretsChatRoute
   SecretsIndexRoute: typeof SecretsIndexRoute
+  ApiPublicVyzunAiRoute: typeof ApiPublicVyzunAiRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -232,6 +245,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SecretsChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/vyzun-ai': {
+      id: '/api/public/vyzun-ai'
+      path: '/api/public/vyzun-ai'
+      fullPath: '/api/public/vyzun-ai'
+      preLoaderRoute: typeof ApiPublicVyzunAiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -246,6 +266,7 @@ const rootRouteChildren: RootRouteChildren = {
   InviteCodeRoute: InviteCodeRoute,
   SecretsChatRoute: SecretsChatRoute,
   SecretsIndexRoute: SecretsIndexRoute,
+  ApiPublicVyzunAiRoute: ApiPublicVyzunAiRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

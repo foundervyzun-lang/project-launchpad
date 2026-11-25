@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Flame, Megaphone, Plus, Search, Video, Share2, Copy } from "lucide-react";
+import { Flame, Megaphone, Plus, Search, Video } from "lucide-react";
 import { ReelComments } from "@/components/vyzun/ReelComments";
 import { ReelSlide, type SlideAction, type SlideMedia, type SlideReel } from "@/components/vyzun/ReelSlide";
 import { useMyBlocks } from "@/lib/safety-actions";
@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { ReelStudio } from "@/components/vyzun/ReelStudio";
 import { ReelCommerce } from "@/components/vyzun/ReelCommerce";
 import { PaidActionSheet, type PaidAction } from "@/components/vyzun/PaidActionSheet";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { SearchDialog } from "@/components/vyzun/SearchDialog";
+import { ReelShareSheet } from "@/components/vyzun/ReelShareSheet";
 import { ActionDialog } from "@/components/vyzun/ActionDialog";
 import { withSponsoredSlots } from "@/lib/reel-ad-engine";
 import { useReelFeed, type ReelCategory } from "@/lib/reel-feed";
@@ -127,6 +128,7 @@ function ReelsPage() {
   const [downloading, setDownloading] = useState(false);
   const [muted, setMuted] = useState(true);
   const [comments, setComments] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
   const status = (title: string, text: string) => setNotice({ title, text });
 
   const isLiked = (id: string) => liked[id] ?? myLikes.data?.has(id) ?? false;
@@ -165,16 +167,6 @@ function ReelsPage() {
     const url = new URL("/reels", window.location.origin);
     url.searchParams.set("reel", id);
     return url.href;
-  }
-
-  async function shareReel(id: string) {
-    try {
-      if (navigator.share) await navigator.share({ title: "VYZUN Reel", url: reelLink(id) });
-      else { await navigator.clipboard.writeText(reelLink(id)); status("Link copied", "Your Reel link is ready to share."); }
-      setShareTarget(null);
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) status("Could not share", "Try copying the Reel link instead.");
-    }
   }
 
   async function downloadReel(id: string, videoUrl?: string | null) {
@@ -224,7 +216,7 @@ function ReelsPage() {
     <div className="rv-stage fixed inset-0 flex flex-col">
       <div aria-hidden className="rv-beams" />
       <header className="rv-topbar absolute inset-x-0 top-0 z-20 flex items-center gap-2 px-3 pb-3">
-        <button aria-label="Search Reels" title="Search Reels" className="rv-ring-btn grid h-10 w-10 shrink-0 place-items-center" onClick={() => status("Search", "Reel search opens once more creators publish. Try the For You and Trending tabs.")}><Search className="size-5" /></button>
+        <button aria-label="Search Reels" title="Search Reels" className="rv-ring-btn grid h-10 w-10 shrink-0 place-items-center" onClick={() => setSearching(true)}><Search className="size-5" /></button>
         <nav className="rv-tabs flex min-w-0 flex-1 items-center justify-center gap-1 rounded-full p-1" aria-label="Reel categories">
           {TABS.map(tab => <button key={tab.key} aria-pressed={category === tab.key} onClick={() => setCategory(tab.key)} className="rv-tab flex shrink-0 items-center gap-1 px-3 text-xs">
             {tab.flame && <Flame className="h-3.5 w-3.5 fill-gold text-gold" />}{tab.label}
@@ -274,14 +266,17 @@ function ReelsPage() {
         onDelta={(id, d) => setCommentDelta(v => ({ ...v, [id]: (v[id] ?? 0) + d }))}
       />
 
-      <Dialog open={!!shareTarget} onOpenChange={open => { if (!open) setShareTarget(null); }}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>Share / Save</DialogTitle><DialogDescription>VYZUN Reel</DialogDescription></DialogHeader>
-          <Button variant="linkShare" onClick={() => { if (shareTarget) void shareReel(shareTarget.id); }}><Share2 />Share Reel</Button>
-          <Button variant="outline" disabled={downloading || !shareTarget?.videoUrl} onClick={() => { if (shareTarget) void downloadReel(shareTarget.id, shareTarget.videoUrl); }}><Download />{downloading ? "Downloading…" : "Download video"}</Button>
-          <Button variant="ghost" onClick={async () => { if (!shareTarget) return; try { await navigator.clipboard.writeText(reelLink(shareTarget.id)); setShareTarget(null); status("Link copied", "Your Reel link is ready to share."); } catch { status("Could not copy", "Try Share Reel instead."); } }}><Copy />Copy link</Button>
-        </DialogContent>
-      </Dialog>
+      <ReelShareSheet
+        open={!!shareTarget}
+        link={shareTarget ? reelLink(shareTarget.id) : ""}
+        userId={session?.user.id}
+        canSave={!!shareTarget?.videoUrl}
+        saving={downloading}
+        onClose={() => setShareTarget(null)}
+        onSave={() => { if (shareTarget) void downloadReel(shareTarget.id, shareTarget.videoUrl); }}
+        onStatus={status}
+      />
+      {searching && <SearchDialog open={searching} onClose={() => setSearching(false)} />}
       <ReelStudio open={studio} onClose={() => setStudio(false)} />
       <ReelCommerce open={products} onClose={() => setProducts(false)} />
       <PaidActionSheet action={paid} onClose={() => setPaid(null)} />

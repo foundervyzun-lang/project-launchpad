@@ -1,20 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, BadgeCheck, Crown, MapPin, Phone, ScanFace, Search, Send, Video } from "lucide-react";
 import { Logo } from "./Logo";
 import { ChatAvatar } from "@/components/vyzun/ChatAvatar";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useVyzunSession } from "@/hooks/use-vyzun-session";
-import { askVyzunAI, askVyzunGuestAI } from "@/lib/companion.functions";
 import { useVyzun } from "@/lib/vyzun-store";
 import { SafetyMenu } from "./SafetyMenu";
 import { useMyBlocks } from "@/lib/safety-actions";
 import { safetyErrorMessage } from "@/lib/safety";
 import { cn } from "@/lib/utils";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { NAV_DESTINATIONS, parseNavIntent, type NavTarget } from "@/lib/vyzun-nav";
+import { NAV_DESTINATIONS, extractNavMarker, parseNavIntent, type NavTarget } from "@/lib/vyzun-nav";
 import { startDirectChat } from "@/lib/social";
 import { ChatComposer } from "./ChatComposer";
 import { ActionDialog } from "./ActionDialog";
@@ -54,8 +52,6 @@ function ago(ts: string | null) {
 /** Shared full-screen and sheet content. No fabricated threads, unread counts or delivery states. */
 export function MessagesView({ startWith }: { startWith?: string } = {}) {
   const { session, loading: sessionLoading } = useVyzunSession();
-  const ask = useServerFn(askVyzunAI);
-  const askGuest = useServerFn(askVyzunGuestAI);
   const { update } = useVyzun();
   const blocks = useMyBlocks(session?.user.id);
   const signIn = () => update({ onboarded: false });
@@ -198,20 +194,42 @@ export function MessagesView({ startWith }: { startWith?: string } = {}) {
       return;
     }
     setBusy(true);
+    setDraft("");
+    const limit = session ? 2000 : 600;
+    const history = answers.slice(session ? -4 : -2).flatMap(a => [{ role: "user" as const, content: a.prompt.slice(0, limit) }, { role: "assistant" as const, content: a.text.slice(0, limit) }]);
+    const index = answers.length;
+    // Show the question right away with an empty reply that fills in as words stream back.
+    setAnswers(items => [...items, { prompt, text: "" }]);
+    const patch = (text: string, nav?: NavTarget) => setAnswers(items => items.map((a, i) => (i === index ? { ...a, text, ...(nav ? { nav } : {}) } : a)));
     try {
-      // Guests use the open guide (shorter prompts and memory); members get the full assistant.
-      const limit = session ? 2000 : 600;
-      const history = answers.slice(session ? -4 : -2).flatMap(a => [{ role: "user" as const, content: a.prompt.slice(0, limit) }, { role: "assistant" as const, content: a.text.slice(0, limit) }]);
-      const payload = { data: { prompt: prompt.slice(0, limit), context: task, history } };
-      const result = session ? await ask(payload) : await askGuest(payload);
-      if (result.ok) {
-        setAnswers(items => [...items, { prompt, text: result.text, ...(result.navigate ? { nav: result.navigate } : {}) }]);
-        setDraft("");
-        if (result.navigate) goTo(result.navigate);
+      const token = session ? (await supabase.auth.getSession()).data.session?.access_token : undefined;
+      const res = await fetch("/api/public/vyzun-ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ prompt: prompt.slice(0, limit), context: task, history }),
+      });
+      if (!res.ok || !res.body) {
+        const message = await res.text().catch(() => "");
+        setAnswers(items => items.filter((_, i) => i !== index)); setDraft(prompt);
+        setNotice(message || "VYZUN AI could not connect. Your prompt is still here.");
+        return;
       }
-      else setNotice(result.text);
-    } catch { setNotice("VYZUN AI could not connect. Your prompt is still here."); }
-    finally { setBusy(false); }
+      const reader = res.body.getReader(); const decoder = new TextDecoder(); let raw = ""; let frame = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        raw += decoder.decode(value, { stream: true });
+        // Batch paints to one per animation frame so long replies stay smooth.
+        if (!frame) frame = requestAnimationFrame(() => { frame = 0; patch(raw.replace(/\[\[nav:[a-z]*\]?\]?\s*$/i, "")); });
+      }
+      if (frame) cancelAnimationFrame(frame);
+      const { text, target } = extractNavMarker(raw);
+      patch(text || "On it ✨", target ?? undefined);
+      if (target) goTo(target);
+    } catch {
+      setAnswers(items => items.filter((_, i) => i !== index)); setDraft(prompt);
+      setNotice("VYZUN AI could not connect. Your prompt is still here.");
+    } finally { setBusy(false); }
   }
 
   function openAI(prompt?: string) {
@@ -258,8 +276,8 @@ export function MessagesView({ startWith }: { startWith?: string } = {}) {
       {active === "ai" ? <>
         <div className="chat-ambience rounded-lg border border-magenta/30 p-4"><p className="text-sm leading-relaxed">Hey, I’m VYZUN AI ✨ your Verified Vibe Guide. Ask me anything — or say “take me to the map”, “open reels” or “go to my profile” and I’ll take you there.</p><div className="mt-3 flex flex-wrap gap-2">{ICEBREAKERS.map(prompt => <Button key={prompt} size="sm" variant="outline" className="h-auto whitespace-normal rounded-full text-left text-xs" onClick={() => openAI(prompt)}>{prompt}</Button>)}</div><GuideActions actions={["map", "scan", "halo"]} onHalo={() => setPaid(VIP_HALO)} /></div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="AI task">{TASKS.map(t => <Button key={t.key} size="sm" variant={task === t.key ? "default" : "outline"} onClick={() => setTask(t.key)}>{t.label}</Button>)}</div>
-        <div className="min-h-40 space-y-4" aria-live="polite">{answers.map((answer, i) => <div key={i} className="space-y-2"><p className="ml-auto max-w-[90%] rounded-xl bg-primary px-4 py-3 text-sm text-primary-foreground">{answer.prompt}</p><div className="rounded-xl border border-glass-border px-4 py-3"><p className="whitespace-pre-wrap text-sm leading-relaxed">{answer.text}</p>{answer.actions && <GuideActions actions={answer.actions} onHalo={() => setPaid(VIP_HALO)} />}{answer.nav && <Button size="sm" variant="aiCta" className="mt-3" onClick={() => goTo(answer.nav!)}>Open {NAV_DESTINATIONS[answer.nav].label}</Button>}</div></div>)}{busy && <p role="status" className="animate-pulse text-sm text-cyan">VYZUN AI is thinking…</p>}<div ref={bottom} /></div>
-        <form onSubmit={e => { e.preventDefault(); void send(); }} className="flex items-end gap-2"><textarea value={draft} onChange={e => setDraft(e.target.value)} maxLength={2000} rows={2} aria-label="Message VYZUN AI" placeholder={task === "guide" ? "Ask anything — or say “open reels”…" : "What are you creating?"} className="min-w-0 flex-1 resize-none rounded-xl border border-glass-border bg-background px-3 py-2 text-sm" /><Button type="submit" aria-label="Send to VYZUN AI" disabled={busy || !draft.trim()} className="bg-gradient-secret h-11 w-11 shrink-0 p-0"><Send className="h-4 w-4" /></Button></form>
+        <div className="min-h-40 space-y-4" aria-live="polite">{answers.map((answer, i) => <div key={i} className="space-y-2"><p className="vz-bubble-out ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md px-4 py-2.5 text-sm">{answer.prompt}</p><div className="w-fit max-w-[90%] rounded-2xl rounded-bl-md border border-glass-border px-4 py-3">{answer.text ? <p className="whitespace-pre-wrap text-sm leading-relaxed">{answer.text}</p> : <span role="status" aria-label="VYZUN AI is typing" className="vz-typing inline-flex py-1"><span /><span /><span /></span>}{answer.actions && <GuideActions actions={answer.actions} onHalo={() => setPaid(VIP_HALO)} />}{answer.nav && <Button size="sm" variant="aiCta" className="mt-3" onClick={() => goTo(answer.nav!)}>Open {NAV_DESTINATIONS[answer.nav].label}</Button>}</div></div>)}<div ref={bottom} /></div>
+        <form onSubmit={e => { e.preventDefault(); void send(); }} className="flex items-end gap-2"><textarea value={draft} onChange={e => setDraft(e.target.value)} maxLength={2000} rows={2} aria-label="Message VYZUN AI" placeholder={task === "guide" ? "Ask anything — or say “open reels”…" : "What are you creating?"} className="min-w-0 flex-1 resize-none rounded-xl border border-glass-border bg-background px-3 py-2 text-sm" /><Button type="submit" aria-label="Send to VYZUN AI" disabled={busy || !draft.trim()} className="bg-gradient-brand h-11 w-11 shrink-0 rounded-full p-0"><Send className="h-4 w-4" /></Button></form>
       </> : <>
         <div className="chat-ambience rounded-lg border border-cyan/30 p-3"><p className="text-xs font-semibold text-cyan">Aura Match · —</p><div className="mt-2 h-1 rounded-full bg-muted" /><p className="mt-2 text-[11px] text-muted-foreground">Compatibility needs both participants’ shared Aura Cards.</p></div>
         <Button variant="outline" className="h-auto w-full whitespace-normal border-magenta/40 py-3" onClick={() => setPaid({ title: "Instant Identity Unmask", price: "$4.99", description: "Identity is revealed only with both participants’ consent and verified payment. No verified mutual match is available." })}>$4.99 · Instant Identity Unmask</Button>
@@ -269,7 +287,7 @@ export function MessagesView({ startWith }: { startWith?: string } = {}) {
         <div className="space-y-2" aria-live="polite">{messages.data?.map(message => {
           const mine = message.sender_id === session?.user.id;
           return <div key={message.id} className={cn("flex max-w-[90%] flex-col", mine && "ml-auto items-end")}>
-            <p className={cn("whitespace-pre-wrap rounded-xl border border-glass-border px-4 py-3 text-sm", mine && "bg-primary text-primary-foreground", message.status === "sending" && "opacity-70")}>{message.body ?? "Media message"}</p>
+            <p className={cn("whitespace-pre-wrap rounded-2xl border border-glass-border px-4 py-2.5 text-sm", mine && "vz-bubble-out rounded-br-md", message.status === "sending" && "opacity-70")}>{message.body ?? "Media message"}</p>
             {mine && message.status === "failed" ? <button onClick={() => void retry(message)} className="mt-1 text-[11px] text-destructive underline">Not sent · Tap to retry</button> : <span className="mt-0.5 text-[10px] text-muted-foreground">{message.status === "sending" ? "Sending…" : ago(message.created_at)}</span>}
           </div>;
         })}<div ref={bottom} /></div>
