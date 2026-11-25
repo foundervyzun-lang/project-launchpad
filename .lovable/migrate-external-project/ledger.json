@@ -1,0 +1,12 @@
+[
+ {"capability":"code","source":"archive-to-app-main.zip","outcome":"migrate","status":"verified","next_action":"none; typecheck clean, 57 tests pass, main screens load"},
+ {"capability":"schema","source":"drizzle/migrations 0000-0012","outcome":"migrate","status":"verified","next_action":"none; all 13 applied in order"},
+ {"capability":"records","source":"previous database (no export)","outcome":"migrate","status":"pending","next_action":"request table exports or skip"},
+ {"capability":"auth identities","source":"previous auth users (no export)","outcome":"migrate","status":"pending","next_action":"request user export or skip"},
+ {"capability":"authorization","source":"RLS + user_roles","outcome":"migrate","status":"verified","next_action":"none; signup trigger created profile and role"},
+ {"capability":"email + google sign-in","source":"Onboarding","outcome":"migrate","status":"implemented","next_action":"Google popup not exercised"},
+ {"capability":"phone sign-in","source":"signInWithOtp","outcome":"migrate","status":"pending","next_action":"configure SMS in Auth settings"},
+ {"capability":"storage","source":"reel-media, avatars","outcome":"migrate","status":"implemented","next_action":"old file bytes not included"},
+ {"capability":"ai","source":"server functions","outcome":"migrate","status":"implemented","next_action":"live AI reply not exercised"},
+ {"capability":"payments/webhooks/schedules","source":"none","outcome":"not_present","status":"accepted","next_action":"none"}
+]
