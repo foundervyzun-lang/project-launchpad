@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState, type PointerEvent } from "react";
 import { SafetyMenu } from "./SafetyMenu";
 import { Link } from "@tanstack/react-router";
-import { BadgeCheck, Flame, Heart, MessageCircle, Music2, Pause, Play, Send, ShoppingBag, Swords, UserRound, Volume2, VolumeX } from "lucide-react";
+import { BadgeCheck, Flame, Heart, MessageCircle, MoreHorizontal, Music2, Pause, Play, Send, ShoppingBag, Swords, UserRound, Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type SlideReel = {
@@ -15,7 +15,7 @@ export type SlideReel = {
   creator?: { username: string; avatar_url: string | null; is_verified: boolean } | undefined;
 };
 
-export type SlideAction = "mute" | "like" | "fire" | "comments" | "share" | "battle" | "vibe" | "products" | "active";
+export type SlideAction = "mute" | "like" | "fire" | "comments" | "share" | "battle" | "vibe" | "products" | "active" | "manage";
 /** play = on screen; preload = next Reel, buffered but paused; poster = everything else (no video in memory). */
 export type SlideMedia = "play" | "preload" | "poster";
 
@@ -27,13 +27,14 @@ type Props = {
   vibing: boolean;
   muted: boolean;
   media: SlideMedia;
+  isOwn: boolean;
   onAction: (action: SlideAction, reel: SlideReel, force?: boolean) => void;
 };
 
 const DOUBLE_TAP_MS = 260;
 
 /** One full-screen 9:16 reel: tap to play/pause, double-tap for a neon heart burst. */
-export const ReelSlide = memo(function ReelSlide({ reel, liked, likeCount, commentCount, vibing, muted, media, onAction }: Props) {
+export const ReelSlide = memo(function ReelSlide({ reel, liked, likeCount, commentCount, vibing, muted, media, isOwn, onAction }: Props) {
   const onToggleMute = () => onAction("mute", reel);
   const onLike = (force?: boolean) => onAction("like", reel, force);
   const onFire = () => onAction("fire", reel);
@@ -106,7 +107,7 @@ export const ReelSlide = memo(function ReelSlide({ reel, liked, likeCount, comme
   return (
     <section ref={section} id={`reel-${reel.id}`} className="relative h-[100dvh] w-full snap-start snap-always overflow-hidden">
       {media !== "poster"
-        ? <video ref={video} src={reel.video_url ?? undefined} poster={reel.thumbnail_url ?? undefined} muted={muted} loop playsInline preload="auto" disablePictureInPicture className="absolute inset-0 h-full w-full object-cover" />
+        ? <video ref={video} src={reel.video_url ?? undefined} poster={reel.thumbnail_url ?? undefined} muted={muted} loop playsInline preload={media === "play" ? "auto" : "metadata"} disablePictureInPicture className="absolute inset-0 h-full w-full object-cover" />
         : reel.thumbnail_url ? <img src={reel.thumbnail_url} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" /> : null}
       <div className="rv-scrim pointer-events-none absolute inset-x-0 bottom-0 h-3/5" />
 
@@ -120,7 +121,9 @@ export const ReelSlide = memo(function ReelSlide({ reel, liked, likeCount, comme
         {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
       </button>
 
-      <SafetyMenu userId={reel.creator_id} username={reel.creator?.username} reelId={reel.id} triggerClassName="rv-audio absolute right-3 top-[calc(max(10px,env(safe-area-inset-top))+102px)] z-10 h-9 w-9 rounded-full border-0" />
+      {isOwn
+        ? <button onClick={() => onAction("manage", reel)} aria-label="Reel options" className="rv-audio absolute right-3 top-[calc(max(10px,env(safe-area-inset-top))+102px)] z-10 grid h-9 w-9 place-items-center rounded-full"><MoreHorizontal className="h-4 w-4" /></button>
+        : <SafetyMenu userId={reel.creator_id} username={reel.creator?.username} reelId={reel.id} triggerClassName="rv-audio absolute right-3 top-[calc(max(10px,env(safe-area-inset-top))+102px)] z-10 h-9 w-9 rounded-full border-0" />}
 
       <svg width="0" height="0" className="absolute" aria-hidden><defs><linearGradient id="vz-brand-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" style={{ stopColor: "var(--vz-brand-purple)" }} /><stop offset="100%" style={{ stopColor: "var(--vz-brand-pink)" }} /></linearGradient></defs></svg>
       <aside className="absolute bottom-24 right-2 z-10 flex flex-col items-center gap-2" aria-label="Reel actions">
@@ -134,7 +137,7 @@ export const ReelSlide = memo(function ReelSlide({ reel, liked, likeCount, comme
           <span className="rv-pill-count">{commentCount}</span>
         </div>
         <button className="rv-pill" aria-label="Share" onClick={onShare}><Send /></button>
-        <button className="rv-pill" aria-label="Aura Battle" onClick={onBattle}><Swords /></button>
+        {!isOwn && <button className="rv-pill" aria-label="Aura Battle" onClick={onBattle}><Swords /></button>}
       </aside>
 
       <div className="absolute inset-x-0 bottom-24 z-10 space-y-2 pl-4 pr-16">
@@ -144,7 +147,7 @@ export const ReelSlide = memo(function ReelSlide({ reel, liked, likeCount, comme
             <span className="truncate">@{reel.creator?.username ?? "creator"}</span>
             {reel.creator?.is_verified && <BadgeCheck className="h-4 w-4 shrink-0 text-cyan" />}
           </Link>
-          <button onClick={onVibeWith} aria-pressed={vibing} className="rv-vibe h-8 shrink-0 rounded-full px-3 text-xs font-bold">{vibing ? "✓ Vibing" : "+ Vibe With"}</button>
+          {!isOwn && <button onClick={onVibeWith} aria-pressed={vibing} className="rv-vibe h-8 shrink-0 rounded-full px-3 text-xs font-bold">{vibing ? "✓ Vibing" : "+ Vibe With"}</button>}
         </div>
         {(reel.caption || reel.hashtags.length > 0) && (
           <button onClick={() => setExpanded(v => !v)} className="rv-text block w-full text-left text-sm" aria-expanded={expanded}>

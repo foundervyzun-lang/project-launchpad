@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Camera, Loader2 } from "lucide-react";
+import { ArrowLeft, Camera, Loader2 } from "lucide-react";
 import { localAvatar, uploadAvatar } from "@/lib/avatar";
 import { BLOCKED_WORDS_MESSAGE, containsBlockedWords, safetyErrorMessage } from "@/lib/safety";
 import {
@@ -333,18 +333,18 @@ export function SettingsSheet({ open, onClose, onOpenPrime, onOpenCreator }: Pro
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end bg-background/70 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-end bg-background/80">
       <div className="glass-card max-h-[85vh] w-full overflow-y-auto overflow-x-hidden rounded-b-none p-4 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
-        <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+        <header className="flex items-center gap-3">
+          <button onClick={onClose} aria-label="Back" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-glass-border tap active:tap-active">
+            <ArrowLeft className="h-5 w-5" />
+          </button>
           <div className="min-w-0">
             <h2 className="truncate font-display text-lg font-semibold">{t("settings.title")}</h2>
             <p className="truncate text-[11px] text-muted-foreground">
               @{cloud?.username ?? state.profile.username} · {isAuthenticated ? t("settings.signedIn") : t("settings.guest")}
             </p>
           </div>
-          <button onClick={onClose} aria-label={t("settings.close")} className="tap active:tap-active">
-            <X className="h-5 w-5" />
-          </button>
         </header>
 
         {notice && (

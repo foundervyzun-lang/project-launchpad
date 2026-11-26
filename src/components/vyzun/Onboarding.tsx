@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Check, Globe, Mail, Moon, Search, Shield, Smartphone, Sun, User } from "lucide-react";
@@ -157,6 +158,7 @@ export function Onboarding() {
   return (
     <div className="min-h-screen px-6 pb-16 pt-14">
       <header className="flex items-center gap-3">
+        <button type="button" onClick={() => update({ onboarded: true })} aria-label="Back — keep browsing as a guest" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-glass-border tap active:tap-active"><ArrowLeft className="h-5 w-5" /></button>
         <Logo className="h-11 w-11" />
         <div>
           <Wordmark className="text-2xl" />

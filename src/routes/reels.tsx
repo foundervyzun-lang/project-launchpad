@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Flame, Megaphone, Plus, Search, Video } from "lucide-react";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ReelStudio } from "@/components/vyzun/ReelStudio";
 import { ReelCommerce } from "@/components/vyzun/ReelCommerce";
 import { PaidActionSheet, type PaidAction } from "@/components/vyzun/PaidActionSheet";
-import { SearchDialog } from "@/components/vyzun/SearchDialog";
+import { ReelCreatorMenu } from "@/components/vyzun/ReelCreatorMenu";
 import { ReelShareSheet } from "@/components/vyzun/ReelShareSheet";
 import { ActionDialog } from "@/components/vyzun/ActionDialog";
 import { withSponsoredSlots } from "@/lib/reel-ad-engine";
@@ -109,7 +109,10 @@ function ReelsPage() {
   useEffect(() => { if (targetReel && feed.data?.length) document.getElementById(`reel-${targetReel}`)?.scrollIntoView({ block: "start" }); }, [targetReel, feed.data]);
   const blocks = useMyBlocks(session?.user.id);
   // Blocked creators disappear from the feed immediately.
-  const reels = useMemo(() => (feed.data ?? []).filter(r => !blocks.data?.has(r.creator_id)), [feed.data, blocks.data]);
+  const [removed, setRemoved] = useState<Record<string, true>>({});
+  const [edits, setEdits] = useState<Record<string, { caption: string }>>({});
+  const [managing, setManaging] = useState<SlideReel | null>(null);
+  const reels = useMemo(() => (feed.data ?? []).filter(r => !blocks.data?.has(r.creator_id) && !removed[r.id]).map(r => (edits[r.id] ? { ...r, ...edits[r.id] } : r)), [feed.data, blocks.data, removed, edits]);
   const ids = useMemo(() => reels.map(r => r.id), [reels]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const likeCounts = useReelLikeCounts(ids);
@@ -128,7 +131,6 @@ function ReelsPage() {
   const [downloading, setDownloading] = useState(false);
   const [muted, setMuted] = useState(true);
   const [comments, setComments] = useState<string | null>(null);
-  const [searching, setSearching] = useState(false);
   const status = (title: string, text: string) => setNotice({ title, text });
 
   const isLiked = (id: string) => liked[id] ?? myLikes.data?.has(id) ?? false;
@@ -208,6 +210,7 @@ function ReelsPage() {
       case "battle": status("Aura Battle", "A duel needs both creators’ shared Aura Cards and consent. No match was created."); break;
       case "vibe": void vibeWith(reel.creator_id); break;
       case "products": setProducts(true); break;
+      case "manage": setManaging(reel); break;
     }
   };
   const onSlideAction = useCallback((action: SlideAction, reel: SlideReel, force?: boolean) => actionRef.current(action, reel, force), []);
@@ -216,7 +219,7 @@ function ReelsPage() {
     <div className="rv-stage fixed inset-0 flex flex-col">
       <div aria-hidden className="rv-beams" />
       <header className="rv-topbar absolute inset-x-0 top-0 z-20 flex items-center gap-2 px-3 pb-3">
-        <button aria-label="Search Reels" title="Search Reels" className="rv-ring-btn grid h-10 w-10 shrink-0 place-items-center" onClick={() => setSearching(true)}><Search className="size-5" /></button>
+        <Link to="/search" aria-label="Search Reels" title="Search Reels" className="rv-ring-btn grid h-10 w-10 shrink-0 place-items-center"><Search className="size-5" /></Link>
         <nav className="rv-tabs flex min-w-0 flex-1 items-center justify-center gap-1 rounded-full p-1" aria-label="Reel categories">
           {TABS.map(tab => <button key={tab.key} aria-pressed={category === tab.key} onClick={() => setCategory(tab.key)} className="rv-tab flex shrink-0 items-center gap-1 px-3 text-xs">
             {tab.flame && <Flame className="h-3.5 w-3.5 fill-gold text-gold" />}{tab.label}
@@ -251,6 +254,7 @@ function ReelsPage() {
             vibing={!!vibed[item.reel.creator_id]}
             muted={muted}
             media={mediaFor(item.reel.id)}
+            isOwn={item.reel.creator_id === session?.user.id}
             onAction={onSlideAction}
           />
         ))}
@@ -276,7 +280,14 @@ function ReelsPage() {
         onSave={() => { if (shareTarget) void downloadReel(shareTarget.id, shareTarget.videoUrl); }}
         onStatus={status}
       />
-      {searching && <SearchDialog open={searching} onClose={() => setSearching(false)} />}
+      <ReelCreatorMenu
+        reel={managing}
+        onClose={() => setManaging(null)}
+        onChanged={(id, patch) => setEdits(v => ({ ...v, [id]: patch }))}
+        onRemoved={id => setRemoved(v => ({ ...v, [id]: true }))}
+        onSave={(id, url) => void downloadReel(id, url)}
+        onStatus={status}
+      />
       <ReelStudio open={studio} onClose={() => setStudio(false)} />
       <ReelCommerce open={products} onClose={() => setProducts(false)} />
       <PaidActionSheet action={paid} onClose={() => setPaid(null)} />

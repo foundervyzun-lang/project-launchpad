@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { ArrowLeft, Check, Download, Image as ImageIcon, Music2, Pause, Play, RefreshCcw, Search, Sparkles, Sticker, Trash2, Type, Undo2, Upload, X, Zap, ZapOff } from "lucide-react";
+import { ArrowLeft, Check, Download, Image as ImageIcon, Music2, Pause, Play, RefreshCcw, Search, Sparkles, Sticker, Trash2, Type, Undo2, Upload, Zap, ZapOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
@@ -187,7 +187,7 @@ function CameraStep({ segments, setSegments, maxDuration, setMaxDuration, filter
         <div className="studio-top absolute inset-x-0 top-0 z-10 space-y-3 px-4 pb-6">
           <SegmentBar segments={segments} live={live} max={maxDuration} />
           <div className="flex items-center justify-between">
-            <button onClick={onClose} aria-label="Close studio" className="studio-icon"><X /></button>
+            <button onClick={onClose} aria-label="Back" className="studio-icon"><ArrowLeft /></button>
             <span className="studio-pill rounded-full px-3 py-1 text-xs font-semibold tabular-nums">{(maxDuration - remaining + live).toFixed(1)}s / {maxDuration}s</span>
             <div className="flex gap-2">
               <button onClick={() => void toggleFlash()} aria-label={flash ? "Flash off" : "Flash on"} aria-pressed={flash} className="studio-icon">{flash ? <Zap /> : <ZapOff />}</button>

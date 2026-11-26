@@ -1,14 +1,14 @@
 import { supabase } from "@/integrations/supabase/client";
 
 export const AVATAR_BUCKET = "avatars";
-export const AVATAR_MAX_BYTES = 300 * 1024;
+export const AVATAR_MAX_BYTES = 250 * 1024;
 const TEN_YEARS = 60 * 60 * 24 * 365 * 10;
 
 function encode(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob | null> {
   return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 }
 
-/** Square-crops a photo and compresses it below 300 KB (WebP when supported, else JPEG). */
+/** Square-crops a photo and compresses it below 250 KB (WebP when supported, else JPEG). */
 export async function compressAvatar(file: File, size = 512): Promise<Blob> {
   if (!file.type.startsWith("image/")) throw new Error("Choose a photo (JPG, PNG or WebP).");
   if (file.size > 20 * 1024 * 1024) throw new Error("That photo is too large. Pick one under 20 MB.");
