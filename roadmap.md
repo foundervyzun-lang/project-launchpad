@@ -116,3 +116,14 @@ Store approval, complete privacy compliance and production safety certification 
 - [ ] VYZUN AI: gradient outgoing bubbles, instant typing dots, streamed replies on a fast model.
 - [ ] Header search: debounced live search of people, reels and tags.
 - [ ] Notifications: live sheet from the bell.
+
+## Master list (Nov 26)
+- [ ] Back arrow on every sub-screen (login, search, create reel, notifications, edit profile, chats, map, settings).
+- [ ] Full-screen Search & Explore page (3-column trending grid, tags, live search).
+- [ ] Notifications as Activity Center grouped Today / Earlier.
+- [ ] Own-reel logic: hide Vibe With/Battle on own reels; creator menu (delete, edit caption/privacy, hide, save).
+- [ ] Full-screen Create Reel hides bottom tabs.
+- [ ] Reels memory: preload="metadata" for next video only.
+- [ ] Avatar client compression under 250KB; profile edits update everywhere instantly.
+- [ ] Remove heavy blur on scrolling lists; shimmer skeletons.
+- [ ] Verify report/block, delete account, privacy/terms in settings.
