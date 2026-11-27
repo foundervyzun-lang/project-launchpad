@@ -127,3 +127,10 @@ Store approval, complete privacy compliance and production safety certification 
 - [ ] Avatar client compression under 250KB; profile edits update everywhere instantly.
 - [ ] Remove heavy blur on scrolling lists; shimmer skeletons.
 - [ ] Verify report/block, delete account, privacy/terms in settings.
+
+## Master upgrade (Nov 27)
+- [ ] Circular DP crop modal: pinch/drag, 1x–3x zoom slider, "Save DP".
+- [ ] Post/Reel framing: drag + pinch to reposition before publishing.
+- [ ] Reels: show counts for all buttons, glowing gradient borders, bloom animation on tap.
+- [ ] Create screens: hide bottom tabs, 100dvh scroll, sticky glowing Share/Post button.
+- [ ] Chat thread: hide bottom tabs and duplicate header; capsule input (+ tray, emoji, mic→send).
