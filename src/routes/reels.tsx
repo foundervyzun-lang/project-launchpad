@@ -94,6 +94,34 @@ function useMyLikes(ids: string[], userId?: string) {
   });
 }
 
+/** Fire and Share totals per Reel; only totals are exposed. */
+function useReelEngagement(ids: string[]) {
+  const key = ids.slice().sort().join(",");
+  return useQuery({
+    queryKey: ["reel-engagement", key], enabled: ids.length > 0, staleTime: 30_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("reel_engagement_counts", { _reel_ids: ids });
+      if (error) throw error;
+      const out: Record<string, { fires: number; shares: number }> = {};
+      for (const r of data ?? []) out[r.reel_id] = { fires: Number(r.fires), shares: Number(r.shares) };
+      return out;
+    },
+  });
+}
+
+/** Which of these Reels I already fired. */
+function useMyFires(ids: string[], userId?: string) {
+  const key = ids.slice().sort().join(",");
+  return useQuery({
+    queryKey: ["my-reel-fires", userId, key], enabled: ids.length > 0 && !!userId, staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("reel_fires").select("reel_id").eq("user_id", userId ?? "").in("reel_id", ids);
+      if (error) throw error;
+      return new Set((data ?? []).map(r => r.reel_id));
+    },
+  });
+}
+
 function formatCount(n: number) {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000) return n.toLocaleString("en-US");
@@ -118,6 +146,10 @@ function ReelsPage() {
   const likeCounts = useReelLikeCounts(ids);
   const commentCounts = useReelCommentCounts(ids);
   const myLikes = useMyLikes(ids, session?.user.id);
+  const engagement = useReelEngagement(ids);
+  const myFires = useMyFires(ids, session?.user.id);
+  const [fired, setFired] = useState<Record<string, boolean>>({});
+  const [shareDelta, setShareDelta] = useState<Record<string, number>>({});
   const [commentDelta, setCommentDelta] = useState<Record<string, number>>({});
   useEffect(() => { setCommentDelta({}); }, [commentCounts.dataUpdatedAt]);
   const [vibed, setVibed] = useState<Record<string, boolean>>({});
@@ -157,6 +189,23 @@ function ReelsPage() {
     const { error } = await supabase.from("social_connections").upsert({ follower_id: session.user.id, following_id: creatorId, state: "active" }, { onConflict: "follower_id,following_id" });
     if (error) { setVibed(v => ({ ...v, [creatorId]: false })); status("Not saved", "Couldn't Vibe With this creator. Try again."); return; }
     void cache.invalidateQueries({ queryKey: ["my-profile"] });
+  }
+
+  const isFired = (id: string) => fired[id] ?? myFires.data?.has(id) ?? false;
+  function fireTotal(id: string) {
+    const server = engagement.data?.[id]?.fires ?? 0;
+    return Math.max(0, server - (myFires.data?.has(id) ? 1 : 0) + (isFired(id) ? 1 : 0));
+  }
+  async function toggleFire(id: string) {
+    if (!session) { status("Sign in", "Sign in to react to a Reel."); return; }
+    const previous = isFired(id);
+    setFired(v => ({ ...v, [id]: !previous }));
+    const { error } = previous ? await supabase.from("reel_fires").delete().eq("reel_id", id).eq("user_id", session.user.id) : await supabase.from("reel_fires").upsert({ reel_id: id, user_id: session.user.id }, { onConflict: "reel_id,user_id" });
+    if (error) { setFired(v => ({ ...v, [id]: previous })); status("Reaction not saved", "The connection failed. Your reaction was rolled back."); }
+  }
+  function recordShare(id: string, channel: string) {
+    setShareDelta(v => ({ ...v, [id]: (v[id] ?? 0) + 1 }));
+    if (session) void supabase.from("reel_shares").insert({ reel_id: id, user_id: session.user.id, channel });
   }
 
   function likeTotal(id: string) {
@@ -204,7 +253,7 @@ function ReelsPage() {
       case "active": setActiveId(reel.id); break;
       case "mute": setMuted(m => !m); break;
       case "like": void like(reel.id, force); break;
-      case "fire": status("Vibe fire 🔥", "Fire reactions are shown to the creator once reaction totals are live. No points were issued."); break;
+      case "fire": void toggleFire(reel.id); break;
       case "comments": setComments(reel.id); break;
       case "share": setShareTarget({ id: reel.id, videoUrl: reel.video_url }); break;
       case "battle": status("Aura Battle", "A duel needs both creators’ shared Aura Cards and consent. No match was created."); break;
@@ -251,6 +300,9 @@ function ReelsPage() {
             liked={isLiked(item.reel.id)}
             likeCount={likeCounts.isSuccess ? formatCount(likeTotal(item.reel.id)) : "—"}
             commentCount={commentCounts.isSuccess ? formatCount(Math.max(0, (commentCounts.data[item.reel.id] ?? 0) + (commentDelta[item.reel.id] ?? 0))) : "—"}
+            fireCount={engagement.isSuccess ? formatCount(fireTotal(item.reel.id)) : "—"}
+            shareCount={engagement.isSuccess ? formatCount((engagement.data[item.reel.id]?.shares ?? 0) + (shareDelta[item.reel.id] ?? 0)) : "—"}
+            fired={isFired(item.reel.id)}
             vibing={!!vibed[item.reel.creator_id]}
             muted={muted}
             media={mediaFor(item.reel.id)}
@@ -279,6 +331,7 @@ function ReelsPage() {
         onClose={() => setShareTarget(null)}
         onSave={() => { if (shareTarget) void downloadReel(shareTarget.id, shareTarget.videoUrl); }}
         onStatus={status}
+        onShared={channel => { if (shareTarget) recordShare(shareTarget.id, channel); }}
       />
       <ReelCreatorMenu
         reel={managing}

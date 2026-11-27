@@ -826,3 +826,18 @@
 .vz-typing span:nth-child(2) { animation-delay: 150ms; }
 .vz-typing span:nth-child(3) { animation-delay: 300ms; }
 @keyframes vz-dot { 0%, 80%, 100% { opacity: .35; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+.vz-capsule { background: color-mix(in oklab, var(--background) 70%, var(--vz-brand-purple) 8%); border: 1px solid color-mix(in oklab, var(--vz-brand-pink) 30%, transparent); }
+.vz-tray { background: color-mix(in oklab, var(--background) 85%, var(--vz-brand-purple) 10%); border: 1px solid color-mix(in oklab, var(--vz-brand-pink) 25%, transparent); animation: vz-tray-in 160ms ease-out; }
+@keyframes vz-tray-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.vz-pop { animation: vz-bloom 260ms cubic-bezier(.34,1.56,.64,1); }
+@keyframes vz-bloom { 0% { transform: scale(.6); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+/* Full-screen flows hide the bottom tabs */
+body:has(.studio-shell) nav[aria-label="Primary"], body:has(.vz-chat-thread) nav[aria-label="Primary"], body:has(.vz-fullscreen) nav[aria-label="Primary"] { display: none; }
+/* Reels pills: gradient ring like the + button, bloom on tap */
+.rv-pill { border: 1.5px solid transparent; background: linear-gradient(color-mix(in oklab, oklch(0.12 0.03 300) 55%, transparent), color-mix(in oklab, oklch(0.12 0.03 300) 55%, transparent)) padding-box, var(--gradient-brand) border-box; box-shadow: var(--glow-brand), inset 0 1px 0 oklch(1 0 0 / 22%); backdrop-filter: none; }
+.rv-pill:active, .rv-pill[aria-pressed="true"] { animation: vz-bloom 300ms cubic-bezier(.34,1.56,.64,1); }
+.rv-pill[aria-pressed="true"] { background: var(--gradient-brand) border-box; }
+/* Inside an open chat the page-level "Messages" bar is redundant */
+.vz-messages:has(.vz-chat-thread) .vz-messages-header { display: none; }
+.vz-messages:has(.vz-chat-thread) { padding-bottom: 0; }
+.vz-chat-thread .vz-sticky-head { position: sticky; top: 0; z-index: 20; background: var(--background); padding-block: .5rem; }

@@ -24,6 +24,9 @@ type Props = {
   liked: boolean;
   likeCount: string;
   commentCount: string;
+  fireCount: string;
+  shareCount: string;
+  fired: boolean;
   vibing: boolean;
   muted: boolean;
   media: SlideMedia;
@@ -34,7 +37,7 @@ type Props = {
 const DOUBLE_TAP_MS = 260;
 
 /** One full-screen 9:16 reel: tap to play/pause, double-tap for a neon heart burst. */
-export const ReelSlide = memo(function ReelSlide({ reel, liked, likeCount, commentCount, vibing, muted, media, isOwn, onAction }: Props) {
+export const ReelSlide = memo(function ReelSlide({ reel, liked, likeCount, commentCount, fireCount, shareCount, fired, vibing, muted, media, isOwn, onAction }: Props) {
   const onToggleMute = () => onAction("mute", reel);
   const onLike = (force?: boolean) => onAction("like", reel, force);
   const onFire = () => onAction("fire", reel);
@@ -131,12 +134,18 @@ export const ReelSlide = memo(function ReelSlide({ reel, liked, likeCount, comme
           <button className="rv-pill" aria-label="Like" aria-pressed={liked} onClick={() => onLike()}><Heart /></button>
           <span className="rv-pill-count">{likeCount}</span>
         </div>
-        <button className="rv-pill" aria-label="Vibe fire reaction" onClick={() => { setFire(true); window.setTimeout(() => setFire(false), 800); onFire(); }}><Flame /></button>
+        <div className="flex flex-col items-center gap-0.5">
+          <button className="rv-pill" aria-label="Vibe fire reaction" aria-pressed={fired} onClick={() => { if (!fired) { setFire(true); window.setTimeout(() => setFire(false), 800); } onFire(); }}><Flame /></button>
+          <span className="rv-pill-count">{fireCount}</span>
+        </div>
         <div className="flex flex-col items-center gap-0.5">
           <button className="rv-pill" aria-label="Comments" onClick={onComments}><MessageCircle /></button>
           <span className="rv-pill-count">{commentCount}</span>
         </div>
-        <button className="rv-pill" aria-label="Share" onClick={onShare}><Send /></button>
+        <div className="flex flex-col items-center gap-0.5">
+          <button className="rv-pill" aria-label="Share" onClick={onShare}><Send /></button>
+          <span className="rv-pill-count">{shareCount}</span>
+        </div>
         {!isOwn && <button className="rv-pill" aria-label="Aura Battle" onClick={onBattle}><Swords /></button>}
       </aside>
 

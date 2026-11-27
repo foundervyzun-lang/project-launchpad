@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Camera, Loader2 } from "lucide-react";
 import { localAvatar, uploadAvatar } from "@/lib/avatar";
+import { AvatarCropper } from "./AvatarCropper";
 import { BLOCKED_WORDS_MESSAGE, containsBlockedWords, safetyErrorMessage } from "@/lib/safety";
 import {
   AtSign,
@@ -267,12 +268,17 @@ export function SettingsSheet({ open, onClose, onOpenPrime, onOpenCreator }: Pro
     setNotice(t("settings.profileSaved"));
   }
 
+  const [cropping, setCropping] = useState<File | null>(null);
   async function changeAvatar(file?: File) {
     if (!file) return;
     setUploading(true);
     try {
       if (session) {
-        const url = await uploadAvatar(session.user.id, file);
+        // Show the new picture instantly while it uploads in the background.
+        const preview = URL.createObjectURL(file);
+        const before = cloud?.avatar_url ?? null;
+        cache.setQueryData(myProfileKey(session.user.id), (prev: typeof cloud) => (prev ? { ...prev, avatar_url: preview } : prev));
+        const url = await uploadAvatar(session.user.id, file).catch((err: unknown) => { cache.setQueryData(myProfileKey(session.user.id), (prev: typeof cloud) => (prev ? { ...prev, avatar_url: before } : prev)); throw err; });
         // Instant everywhere: patch the shared profile cache, no refresh needed.
         cache.setQueryData(myProfileKey(session.user.id), (prev: typeof cloud) => (prev ? { ...prev, avatar_url: url } : prev));
         void cache.invalidateQueries({ queryKey: ["public-profile"] });
@@ -333,6 +339,8 @@ export function SettingsSheet({ open, onClose, onOpenPrime, onOpenCreator }: Pro
   );
 
   return (
+    <>
+    {cropping && <AvatarCropper file={cropping} onCancel={() => setCropping(null)} onSave={f => { setCropping(null); void changeAvatar(f); }} />}
     <div className="fixed inset-0 z-50 flex items-end bg-background/80">
       <div className="glass-card max-h-[85vh] w-full overflow-y-auto overflow-x-hidden rounded-b-none p-4 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
         <header className="flex items-center gap-3">
@@ -378,7 +386,7 @@ export function SettingsSheet({ open, onClose, onOpenPrime, onOpenCreator }: Pro
                 {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
                 {uploading ? "Uploading" : "Change"}
               </button>
-              <input ref={avatarInput} type="file" accept="image/*" className="hidden" aria-label="Upload profile picture" onChange={(e) => { void changeAvatar(e.target.files?.[0]); e.target.value = ""; }} />
+              <input ref={avatarInput} type="file" accept="image/*" className="hidden" aria-label="Upload profile picture" onChange={(e) => { const f = e.target.files?.[0]; if (f) setCropping(f); e.target.value = ""; }} />
             </div>
             <Field
               label={t("settings.displayName")}
@@ -894,5 +902,6 @@ export function SettingsSheet({ open, onClose, onOpenPrime, onOpenCreator }: Pro
         </div>
       )}
     </div>
+    </>
   );
 }

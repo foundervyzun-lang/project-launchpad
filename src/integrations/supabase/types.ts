@@ -1151,6 +1151,32 @@ export type Database = {
           },
         ]
       }
+      reel_fires: {
+        Row: {
+          created_at: string
+          reel_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          reel_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          reel_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reel_fires_reel_id_fkey"
+            columns: ["reel_id"]
+            isOneToOne: false
+            referencedRelation: "reels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reel_reactions: {
         Row: {
           created_at: string
@@ -1176,6 +1202,38 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "reel_reactions_reel_id_fkey"
+            columns: ["reel_id"]
+            isOneToOne: false
+            referencedRelation: "reels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reel_shares: {
+        Row: {
+          channel: string
+          created_at: string
+          id: string
+          reel_id: string
+          user_id: string
+        }
+        Insert: {
+          channel?: string
+          created_at?: string
+          id?: string
+          reel_id: string
+          user_id: string
+        }
+        Update: {
+          channel?: string
+          created_at?: string
+          id?: string
+          reel_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reel_shares_reel_id_fkey"
             columns: ["reel_id"]
             isOneToOne: false
             referencedRelation: "reels"
@@ -1759,6 +1817,14 @@ export type Database = {
         Returns: {
           comments: number
           reel_id: string
+        }[]
+      }
+      reel_engagement_counts: {
+        Args: { _reel_ids: string[] }
+        Returns: {
+          fires: number
+          reel_id: string
+          shares: number
         }[]
       }
       reel_like_counts: {

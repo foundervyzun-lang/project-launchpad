@@ -35,9 +35,10 @@ type Props = {
   onClose: () => void;
   onSave: () => void;
   onStatus: (title: string, text: string) => void;
+  onShared: (channel: string) => void;
 };
 
-export function ReelShareSheet({ open, link, userId, canSave, saving, onClose, onSave, onStatus }: Props) {
+export function ReelShareSheet({ open, link, userId, canSave, saving, onClose, onSave, onStatus, onShared }: Props) {
   const friends = useShareFriends(open ? userId : undefined);
   const [sent, setSent] = useState<Record<string, "sending" | "sent">>({});
 
@@ -49,6 +50,7 @@ export function ReelShareSheet({ open, link, userId, canSave, saving, onClose, o
     const { error } = await supabase.from("chat_messages").insert({ chat_id: chat.chatId, sender_id: userId, body: `Check out this Reel 🎬 ${link}` });
     if (error) { setSent(s => { const n = { ...s }; delete n[friend.id]; return n; }); onStatus("Not sent", "The Reel couldn't be sent. Try again."); return; }
     setSent(s => ({ ...s, [friend.id]: "sent" }));
+    onShared("dm");
   }
 
   async function copy(then?: () => void) {
@@ -94,7 +96,7 @@ export function ReelShareSheet({ open, link, userId, canSave, saving, onClose, o
         <div className="mt-3 border-t border-glass-border pt-4">
           <div className="-mx-6 overflow-x-auto px-6"><div className="flex gap-4">
             {apps.map(a => (
-              <button key={a.label} onClick={a.run} className="flex w-16 shrink-0 flex-col items-center gap-1.5">
+              <button key={a.label} onClick={() => { a.run(); onShared(a.label.toLowerCase().replace(/\s+/g, "_")); }} className="flex w-16 shrink-0 flex-col items-center gap-1.5">
                 <span className="vz-share-circle"><a.icon className="h-5 w-5" /></span><span className="text-[11px]">{a.label}</span>
               </button>
             ))}
