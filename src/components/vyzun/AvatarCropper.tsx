@@ -13,7 +13,7 @@ export function clampOffset(x: number, y: number, zoom: number, w: number, h: nu
   const base = FRAME / Math.min(w, h);
   const maxX = Math.max(0, (w * base * zoom - FRAME) / 2);
   const maxY = Math.max(0, (h * base * zoom - FRAME) / 2);
-  return { x: Math.min(maxX, Math.max(-maxX, x)), y: Math.min(maxY, Math.max(-maxY, y)) };
+  return { x: maxX === 0 ? 0 : Math.min(maxX, Math.max(-maxX, x)), y: maxY === 0 ? 0 : Math.min(maxY, Math.max(-maxY, y)) };
 }
 
 /** Circular DP framing: drag to move, pinch or slider to zoom 1x–3x, then export a square photo. */

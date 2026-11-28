@@ -252,10 +252,13 @@ export function SettingsSheet({ open, onClose, onOpenPrime, onOpenCreator }: Pro
     if (session) {
       if (!/^[a-z0-9._]{3,30}$/.test(username)) { setNotice("Usernames use 3–30 letters, numbers, dots or underscores."); return; }
       setSavingProfile(true);
+      const previous = cache.getQueryData(myProfileKey(session.user.id));
+      cache.setQueryData(myProfileKey(session.user.id), (prev: typeof cloud) => prev ? { ...prev, display_name: displayName || username, username, bio } : prev);
       const { error } = await supabase.from("profiles").update({ display_name: displayName || username, username, bio }).eq("id", session.user.id);
       setSavingProfile(false);
-      if (error) { setNotice(error.code === "23505" ? "That username is taken." : safetyErrorMessage(error) ?? "Couldn't save your profile. Try again."); return; }
-      void cache.invalidateQueries({ queryKey: myProfileKey(session.user.id) });
+      if (error) { cache.setQueryData(myProfileKey(session.user.id), previous); setNotice(error.code === "23505" ? "That username is taken." : safetyErrorMessage(error) ?? "Couldn't save your profile. Try again."); return; }
+      void cache.invalidateQueries({ queryKey: ["public-profile"] });
+      void cache.invalidateQueries({ queryKey: ["direct-chats"] });
     }
     update((prev) => ({
       profile: {
@@ -282,6 +285,9 @@ export function SettingsSheet({ open, onClose, onOpenPrime, onOpenCreator }: Pro
         // Instant everywhere: patch the shared profile cache, no refresh needed.
         cache.setQueryData(myProfileKey(session.user.id), (prev: typeof cloud) => (prev ? { ...prev, avatar_url: url } : prev));
         void cache.invalidateQueries({ queryKey: ["public-profile"] });
+        URL.revokeObjectURL(preview);
+        void cache.invalidateQueries({ queryKey: ["direct-chats"] });
+        void cache.invalidateQueries({ queryKey: ["share-friends"] });
         setNotice("Profile picture updated.");
       } else {
         const url = await localAvatar(file);

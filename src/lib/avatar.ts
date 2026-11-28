@@ -12,6 +12,16 @@ function encode(canvas: HTMLCanvasElement, type: string, quality: number): Promi
 export async function compressAvatar(file: File, size = 512): Promise<Blob> {
   if (!file.type.startsWith("image/")) throw new Error("Choose a photo (JPG, PNG or WebP).");
   if (file.size > 20 * 1024 * 1024) throw new Error("That photo is too large. Pick one under 20 MB.");
+  if (typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined") {
+    try {
+      return await new Promise<Blob>((resolve, reject) => {
+        const worker = new Worker(new URL("./media/avatar.worker.ts", import.meta.url), { type: "module" });
+        worker.onmessage = (e: MessageEvent<{ blob?: Blob; error?: string }>) => { worker.terminate(); if (e.data.blob) resolve(e.data.blob); else reject(new Error(e.data.error ?? "Compression failed")); };
+        worker.onerror = () => { worker.terminate(); reject(new Error("Worker unavailable")); };
+        worker.postMessage({ file, size, maxBytes: AVATAR_MAX_BYTES });
+      });
+    } catch { /* Older browsers fall back to asynchronous canvas encoding below. */ }
+  }
   const bitmap = await createImageBitmap(file).catch(() => { throw new Error("That photo couldn't be read. Try another one."); });
   const side = Math.min(bitmap.width, bitmap.height);
   let edge = size;
@@ -25,7 +35,7 @@ export async function compressAvatar(file: File, size = 512): Promise<Blob> {
     for (const quality of [0.85, 0.72, 0.6, 0.45]) {
       const webp = await encode(canvas, "image/webp", quality);
       const blob = webp?.type === "image/webp" ? webp : await encode(canvas, "image/jpeg", quality);
-      if (blob && blob.size <= AVATAR_MAX_BYTES) { bitmap.close(); return blob; }
+      if (blob && blob.size < AVATAR_MAX_BYTES) { bitmap.close(); return blob; }
     }
     edge = Math.round(edge * 0.75);
   }

@@ -73,9 +73,8 @@ export function Onboarding() {
       if (data.session) { await finish("email"); return; }
       setEmailInfo(`Check ${address} and tap the confirmation link, then sign in here.`);
       setEmailMode("signin");
-    } finally {
-      setBusy(false);
-    }
+    } catch { setAuthError("Sign-in couldn't connect. Please try again."); }
+    finally { setBusy(false); }
   }
 
   async function signInWithGoogle() {
@@ -99,15 +98,13 @@ export function Onboarding() {
   }
 
   async function sendOtp() {
-    setBusy(true);
-    setAuthError(null);
-    const { error } = await supabase.auth.signInWithOtp({ phone: phone.replace(/[^\d+]/g, "") });
-    setBusy(false);
-    if (error) {
-      setAuthError(error.message);
-      return;
-    }
-    setOtpSent(true);
+    setBusy(true); setAuthError(null);
+    try {
+      const { error } = await supabase.auth.signInWithOtp({ phone: phone.replace(/[^\d+]/g, "") });
+      if (error) { setAuthError(error.message); return; }
+      setOtpSent(true);
+    } catch { setAuthError("Couldn't send the code. Check your connection and try again."); }
+    finally { setBusy(false); }
   }
 
   async function verifyOtp() {

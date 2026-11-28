@@ -19,9 +19,10 @@ export function ReelCreatorMenu({ reel, onClose, onChanged, onRemoved, onSave, o
   useEffect(() => { if (reel) { setMode("menu"); setCaption(reel.caption); setVisibility((reel.visibility as Visibility) ?? "public"); } }, [reel]);
   if (!reel) return null;
   const id = reel.id;
+  const beforeCaption = reel.caption;
 
   async function saveEdit() {
-    const before = reel!.caption;
+    const before = beforeCaption;
     onChanged(id, { caption }); onClose();
     const { error } = await supabase.from("reels").update({ caption: caption.trim().slice(0, 2200), visibility }).eq("id", id);
     if (error) { onChanged(id, { caption: before }); onStatus("Not saved", "Your changes couldn't be saved. Try again."); }

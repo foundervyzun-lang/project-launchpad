@@ -1,6 +1,8 @@
+import { MediaFramer } from "@/components/vyzun/MediaFramer";
+import { framedRect, type MediaFraming } from "@/lib/media/framing";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ImagePlus, MessageCircle, X } from "lucide-react";
+import { ArrowLeft, ImagePlus, MessageCircle, X } from "lucide-react";
 import { REACTIONS, useVyzun, type ReactionKey } from "@/lib/vyzun-store";
 import { cn } from "@/lib/utils";
 import { SecretCard } from "@/components/vyzun/SecretCard";
@@ -47,6 +49,8 @@ function SecretsPage() {
   const { session } = useVyzunSession();
   const moderation = useServerFn(moderateMessage);
   const [posting, setPosting] = useState(false);
+  const [framingImage, setFramingImage] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   // Secrets auto-expire 24h after arrival (enforced by the database); refresh each minute so expired ones drop off.
   const inbox = useQuery({ queryKey: ["secret-inbox", session?.user.id], enabled: !!session, refetchInterval: 60_000, queryFn: async () => {
     const { data, error } = await supabase.from("secret_messages").select("id,body,hint,created_at").eq("recipient_id", session?.user.id ?? "").eq("is_hidden", false).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(50);
@@ -76,6 +80,7 @@ function SecretsPage() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   function react(id: string, key: ReactionKey) {
+    setCreating(false);
     update((s) => ({
       feed: s.feed.map((p) => {
         if (p.id !== id) return p;
@@ -100,9 +105,19 @@ function SecretsPage() {
       return;
     }
     const reader = new FileReader();
-    reader.onload = () => setImage(typeof reader.result === "string" ? reader.result : null);
+    reader.onload = () => setFramingImage(typeof reader.result === "string" ? reader.result : null);
     reader.onerror = () => setMediaError("Could not read that photo.");
     reader.readAsDataURL(file);
+  }
+
+  async function applyPostFraming(f: MediaFraming) {
+    if (!framingImage) return;
+    const img = new Image(); img.src = framingImage; await img.decode();
+    const canvas = document.createElement("canvas"); canvas.width = 720; canvas.height = 720;
+    const ctx = canvas.getContext("2d"); if (!ctx) return;
+    const r = framedRect(img.naturalWidth, img.naturalHeight, 720, 720, f);
+    ctx.fillRect(0, 0, 720, 720); ctx.drawImage(img, r.x, r.y, r.width, r.height);
+    setImage(canvas.toDataURL("image/jpeg", 0.85));
   }
 
   async function post() {
@@ -144,6 +159,7 @@ function SecretsPage() {
 
   return (
       <div className="pb-28">
+      {framingImage && <MediaFramer url={framingImage} kind="image" aspect={1} onClose={() => setFramingImage(null)} onApply={f => { void applyPostFraming(f); }} />}
       <header className="sticky top-0 z-30 bg-background/75 px-5 py-4 backdrop-blur-md">
         <div className="flex items-center justify-between">
           <h1 className="font-display text-2xl font-bold tracking-tight">
@@ -204,13 +220,15 @@ function SecretsPage() {
 
         {tab === "feed" && (
           <section>
-            <div className="glass-card p-4">
+            <div className={creating ? "vz-fullscreen vz-post-creator fixed inset-0 z-[65] flex h-dvh flex-col overflow-y-auto bg-background p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" : "glass-card p-4"}>
+              {creating && <header className="mb-4 flex items-center gap-3"><Button variant="ghost" size="icon" aria-label="Back" onClick={() => setCreating(false)}><ArrowLeft /></Button><h2 className="font-display text-lg font-semibold">New Post</h2></header>}
               <p className="mb-3 text-xs leading-relaxed text-muted-foreground">🔒 Protected by AI moderation. Bullying or hate speech is strictly prohibited.</p>
               <textarea
                 value={draft}
                 onChange={(e) => setDraft(e.target.value.slice(0, 500))}
                 rows={3}
                 placeholder="Share a secret, confession or vibe…"
+                onFocus={() => setCreating(true)}
                 aria-label="New Vibe Feed post"
                 className="w-full resize-none bg-transparent text-sm outline-none placeholder:text-muted-foreground"
               />
@@ -240,7 +258,7 @@ function SecretsPage() {
                 onChange={(e) => pickImage(e.target.files?.[0])}
               />
 
-              <div className="mt-2 flex min-w-0 items-center gap-2">
+              <div className={cn("flex min-w-0 items-center gap-2", creating ? "sticky bottom-0 mt-auto bg-background pt-4" : "mt-2")}>
                 <button
                   onClick={() => setAnon((a) => !a)}
                   className={cn(
@@ -261,7 +279,7 @@ function SecretsPage() {
                 <button
                   onClick={post}
                   disabled={posting || (!draft.trim() && !image)}
-                  className="shrink-0 rounded-xl bg-gradient-vyzun px-4 py-2 text-sm font-semibold text-primary-foreground tap active:tap-active disabled:opacity-50"
+                  className="shrink-0 rounded-full bg-gradient-brand px-6 py-3 text-sm font-semibold text-primary-foreground tap active:tap-active disabled:opacity-50"
                 >
                   {posting ? "Checking…" : "Post"}
                 </button>

@@ -1,3 +1,4 @@
+import { MediaFramer } from "./MediaFramer";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowLeft, Check, Download, Image as ImageIcon, Music2, Pause, Play, RefreshCcw, Search, Sparkles, Sticker, Trash2, Type, Undo2, Upload, Zap, ZapOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -50,7 +51,7 @@ export function ReelStudio({ open, onClose }: { open: boolean; onClose: () => vo
   const total = segments.reduce((s, x) => s + x.duration, 0);
 
   return (
-    <div className="studio-shell fixed inset-0 z-[65] flex flex-col" role="dialog" aria-modal="true" aria-label="Reel Creator Studio">
+    <div className="studio-shell fixed inset-0 z-[65] flex h-dvh flex-col" role="dialog" aria-modal="true" aria-label="Reel Creator Studio">
       {step === "camera" && (
         <CameraStep
           segments={segments} setSegments={setSegments} maxDuration={maxDuration} setMaxDuration={setMaxDuration}
@@ -59,7 +60,7 @@ export function ReelStudio({ open, onClose }: { open: boolean; onClose: () => vo
       )}
       {step === "edit" && (
         <EditStep
-          segments={segments} filter={filter} setFilter={setFilter} overlays={overlays} setOverlays={setOverlays}
+          segments={segments} setSegments={setSegments} filter={filter} setFilter={setFilter} overlays={overlays} setOverlays={setOverlays}
           music={music} setMusic={setMusic} total={total} onBack={() => setStep("camera")} onNext={() => setStep("publish")}
         />
       )}
@@ -284,8 +285,8 @@ function Preview({ segments, filter, overlays, music, editable, setOverlays, sel
 
   return (
     <div ref={frame} onPointerDown={() => setSelected?.(null)} className="studio-frame relative mx-auto aspect-[9/16] h-full max-h-full overflow-hidden rounded-2xl" style={{ containerType: "inline-size" }}>
-      {seg?.kind === "video" && <video key={seg.id} src={seg.url} autoPlay={playing} muted={!!music} playsInline onEnded={() => setIndex(i => (i + 1) % segments.length)} className="absolute inset-0 h-full w-full object-cover" style={{ filter: FILTERS[filter].css }} ref={el => { if (el) { if (playing) void el.play().catch(() => undefined); else el.pause(); } }} />}
-      {seg?.kind === "image" && <img src={seg.url} alt="" className="absolute inset-0 h-full w-full object-cover" style={{ filter: FILTERS[filter].css }} />}
+      {seg?.kind === "video" && <video key={seg.id} src={seg.url} autoPlay={playing} muted={!!music} playsInline onEnded={() => setIndex(i => (i + 1) % segments.length)} className="absolute inset-0 h-full w-full object-cover" style={{ filter: FILTERS[filter].css, objectFit: seg.framing?.fit === "fit" ? "contain" : "cover", transform: `translate(${(seg.framing?.x ?? 0) * 100}%, ${(seg.framing?.y ?? 0) * 100}%) scale(${seg.framing?.zoom ?? 1})` }} ref={el => { if (el) { if (playing) void el.play().catch(() => undefined); else el.pause(); } }} />}
+      {seg?.kind === "image" && <img src={seg.url} alt="" className="absolute inset-0 h-full w-full object-cover" style={{ filter: FILTERS[filter].css, objectFit: seg.framing?.fit === "fit" ? "contain" : "cover", transform: `translate(${(seg.framing?.x ?? 0) * 100}%, ${(seg.framing?.y ?? 0) * 100}%) scale(${seg.framing?.zoom ?? 1})` }} />}
       {music && <audio ref={audio} src={music.url} />}
       {overlays.map(o => (
         <span
@@ -301,10 +302,12 @@ function Preview({ segments, filter, overlays, music, editable, setOverlays, sel
 
 /* ------------------------------ Edit ------------------------------ */
 
-function EditStep({ segments, filter, setFilter, overlays, setOverlays, music, setMusic, total, onBack, onNext }: {
-  segments: Segment[]; filter: FilterKey; setFilter: (f: FilterKey) => void; overlays: Overlay[]; setOverlays: React.Dispatch<React.SetStateAction<Overlay[]>>;
+function EditStep({ segments, setSegments, filter, setFilter, overlays, setOverlays, music, setMusic, total, onBack, onNext }: {
+  segments: Segment[]; setSegments: React.Dispatch<React.SetStateAction<Segment[]>>; filter: FilterKey; setFilter: (f: FilterKey) => void; overlays: Overlay[]; setOverlays: React.Dispatch<React.SetStateAction<Overlay[]>>;
   music: MusicChoice; setMusic: React.Dispatch<React.SetStateAction<MusicChoice>>; total: number; onBack: () => void; onNext: () => void;
 }) {
+  const [framingId, setFramingId] = useState<string | null>(null);
+  const framingSeg = segments.find(s => s.id === framingId);
   const [tool, setTool] = useState<Tool>("filters");
   const [selected, setSelected] = useState<string | null>(null);
   const [playing, setPlaying] = useState(true);
@@ -323,7 +326,9 @@ function EditStep({ segments, filter, setFilter, overlays, setOverlays, music, s
         <button onClick={() => setPlaying(p => !p)} aria-label={playing ? "Pause preview" : "Play preview"} className="studio-icon absolute bottom-4 left-1/2 -translate-x-1/2">{playing ? <Pause /> : <Play />}</button>
       </div>
 
+      {framingSeg && <MediaFramer url={framingSeg.url} kind={framingSeg.kind} {...(framingSeg.framing ? { initial: framingSeg.framing } : {})} onClose={() => setFramingId(null)} onApply={f => setSegments(list => list.map(s => s.id === framingSeg.id ? { ...s, framing: f } : s))} />}
       <div className="studio-bottom px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3">
+        <div className="mb-2 flex gap-2 overflow-x-auto">{segments.map((s, i) => <Button key={s.id} variant="outline" size="sm" onClick={() => setFramingId(s.id)}>Frame clip {i + 1}</Button>)}</div>
         {sel && (
           <div className="studio-panel mb-3 flex items-center gap-3 rounded-2xl p-3">
             <span className="text-xs font-semibold">Size</span>
@@ -637,13 +642,15 @@ function PublishStep({ segments, filter, overlays, music, total, userId, onBack,
         {busy && <div className="space-y-1" role="status"><div className="studio-seg-rest h-2 overflow-hidden rounded-full"><div className="studio-seg h-full rounded-full" style={{ width: `${Math.round((progress ?? 0) * 100)}%` }} /></div><div className="flex justify-between text-xs"><span>{phase === "upload" ? "Uploading your Reel…" : "Rendering your Reel…"} {Math.round((progress ?? 0) * 100)}%</span><button onClick={() => abort.current?.abort()} className="font-semibold text-destructive">Cancel</button></div></div>}
         {status && <p role={status.tone === "error" ? "alert" : "status"} className={cn("text-sm", status.tone === "error" ? "text-destructive" : "text-cyan")}>{status.text}</p>}
 
+      </div>
+      <footer className="studio-bottom shrink-0 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {published ? <div className="space-y-2">{pendingReelId && status?.tone === "error" && <Button variant="outline" onClick={() => void runReview(pendingReelId)} className="h-11 w-full rounded-full">Check again</Button>}<Button variant="studioPrimary" onClick={onDone} className="h-12 w-full rounded-full text-base">Done</Button></div> : (
           <div className="grid grid-cols-[auto_1fr] gap-2">
             <Button variant="studio" onClick={() => void saveToDevice()} disabled={busy} className="h-12 rounded-full px-4" aria-label="Save to device"><Download /></Button>
-            <Button variant="studioPrimary" onClick={() => void publish()} disabled={busy || !!captionError} className="h-12 rounded-full text-base">{userId ? "Publish Reel" : "Sign in to publish"}</Button>
+            <Button variant="studioPrimary" onClick={() => void publish()} disabled={busy || !!captionError} className="h-12 rounded-full text-base">{userId ? "Share Reel" : "Sign in to publish"}</Button>
           </div>
         )}
-      </div>
+      </footer>
     </>
   );
 }
